@@ -20,9 +20,20 @@ class RabbitMQConnector(QConnector):
 
         super().__init__()
 
+    def is_connected(self):
+        """Return whether both the connection and its channel are open."""
+        return bool(
+            self.__rmq_conn is not None
+            and self.__rmq_conn.is_open
+            and self.__rmq_channel is not None
+            and self.__rmq_channel.is_open
+        )
+
     def disconnect(self):
-        if self.__rmq_conn:
+        if self.__rmq_conn is not None and self.__rmq_conn.is_open:
             self.__rmq_conn.close()
+        self.__rmq_conn = None
+        self.__rmq_channel = None
 
     def publish(self, routing_key, payload):
         """Publish with connection/channel state verification and message preservation"""
@@ -78,6 +89,8 @@ class RabbitMQConnector(QConnector):
         return routing_key_events
 
     def connect(self):
+        # Release any previous connection before replacing its references.
+        self.disconnect()
         self.__rmq_conn = pika.BlockingConnection(
             parameters=pika.URLParameters(self.__rabbitmq_url)
         )

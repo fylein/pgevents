@@ -17,8 +17,10 @@ def rabbitmq_connector():
 
 def test_disconnect(rabbitmq_connector):
     """Test disconnect method"""
+    connection = rabbitmq_connector._RabbitMQConnector__rmq_conn
     rabbitmq_connector.disconnect()
-    rabbitmq_connector._RabbitMQConnector__rmq_conn.close.assert_called_once()
+    connection.close.assert_called_once()
+    assert rabbitmq_connector.is_connected() is False
 
 def test_consume_stream(rabbitmq_connector):
     """Test consume_stream method"""
@@ -30,13 +32,14 @@ def test_consume_stream(rabbitmq_connector):
     args, kwargs = rabbitmq_connector._RabbitMQConnector__rmq_channel.basic_consume.call_args
     
     assert kwargs['queue'] == 'test_queue'
-    assert kwargs['auto_ack'] is True
+    assert kwargs['auto_ack'] is False
     
     stream_consumer = kwargs['on_message_callback']
     
     ch = mock.Mock()
     method = mock.Mock()
     method.routing_key = 'test.key'
+    method.delivery_tag = 42
     properties = mock.Mock()
     body = b'compressed_test_body'
     
@@ -45,9 +48,11 @@ def test_consume_stream(rabbitmq_connector):
         
         callback.assert_called_once_with(
             routing_key='test.key',
-            payload='decompressed_data'
+            payload='decompressed_data',
+            delivery_tag=42
         )
     
+    rabbitmq_connector._RabbitMQConnector__rmq_channel.basic_ack.assert_not_called()
     rabbitmq_connector._RabbitMQConnector__rmq_channel.start_consuming.assert_called_once()
 
 def test_consume_all(rabbitmq_connector):
