@@ -59,18 +59,22 @@ def test_pgoutput_msg_processor(mock_producer, relation_payload, insert_payload,
     mock_producer.pgoutput_msg_processor(mock_msg)
 
     assert mock_producer._EventProducer__table_schemas[16385] == mock_schema
+    mock_producer.publish.assert_not_called()
 
     # mock msg.payload
     mock_msg.payload = insert_payload.payload
     mock_producer.pgoutput_msg_processor(mock_msg)
 
     assert mock_producer._EventProducer__table_schemas[16385] == mock_schema
+    # INSERT processing is currently disabled; only UPDATE and DELETE are published.
+    mock_producer.publish.assert_not_called()
 
     # mock msg.payload
     mock_msg.payload = update_payload.payload
     mock_producer.pgoutput_msg_processor(mock_msg)
 
     assert mock_producer._EventProducer__table_schemas[16385] == mock_schema
+    assert mock_producer.publish.call_count == 1
 
     # mock msg.payload
     mock_msg.payload = delete_payload.payload
@@ -80,7 +84,9 @@ def test_pgoutput_msg_processor(mock_producer, relation_payload, insert_payload,
 
     assert mock_msg.cursor.send_feedback.call_count == 4
 
-    assert mock_producer.publish.call_count == 3
+    assert mock_producer.publish.call_count == 2
+    published_events = [json.loads(call.kwargs['payload']) for call in mock_producer.publish.call_args_list]
+    assert [event['action'] for event in published_events] == ['U', 'D']
 
 
 # Test Wal2JsonMessageProcessor
