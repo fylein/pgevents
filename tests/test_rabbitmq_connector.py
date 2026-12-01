@@ -17,8 +17,10 @@ def rabbitmq_connector():
 
 def test_disconnect(rabbitmq_connector):
     """Test disconnect method"""
+    connection = rabbitmq_connector._RabbitMQConnector__rmq_conn
     rabbitmq_connector.disconnect()
-    rabbitmq_connector._RabbitMQConnector__rmq_conn.close.assert_called_once()
+    connection.close.assert_called_once()
+    assert rabbitmq_connector.is_connected() is False
 
 def test_consume_stream(rabbitmq_connector):
     """Test consume_stream method"""
